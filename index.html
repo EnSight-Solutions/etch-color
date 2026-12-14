@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- DXF Etch Converter. Runs in the browser; files are never uploaded. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DXF Etch Converter | EnSight</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Anton&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* EnSight Solutions brand starter kit
+   Source: EnSight Solutions Brand Book (2023).
+   Paste into a <style> block (or translate the tokens to Tailwind / inline styles).
+   Fonts: licensed brand fonts first, Google Fonts fallbacks second (add the <link> from SKILL.md). */
+
+:root {
+  /* Official palette (Brand Book p.15) */
+  --eb-navy: #14385E;      /* PMS 534 C - primary; the logo color */
+  --eb-blue: #0073BB;      /* PMS 660 C */
+  --eb-sky: #00AEEF;       /* PMS 801 C */
+  --eb-gray: #E5E6E5;      /* PMS 663 C */
+  --eb-orange: #F3702E;    /* PMS 158 C - accent */
+  --eb-white: #FFFFFF;
+  /* Observed in the book, not in the official palette: body text on light pages */
+  --eb-ink: #231F20;
+
+  /* Semantic roles, LIGHT surfaces */
+  --eb-bg: #FFFFFF;
+  --eb-surface: var(--eb-gray);
+  --eb-text: var(--eb-ink);
+  --eb-heading: var(--eb-navy);
+  --eb-link: var(--eb-blue);              /* 5.0:1 on white */
+  --eb-eyebrow: #B84A12;                  /* darkened orange: palette orange is only 2.9:1 on white */
+  --eb-line: rgba(20, 56, 94, .18);
+  --eb-focus: var(--eb-blue);
+  --eb-logo-fill: var(--eb-navy);
+
+  --eb-font-headline: "Bureau Grot Condensed", "Anton", "Oswald", "Arial Narrow", Impact, sans-serif;
+  --eb-font-display: "Brothers OT", "Alfa Slab One", Georgia, serif;
+  --eb-font-body: "Aktiv Grotesk", "Inter", "Helvetica Neue", Arial, sans-serif;
+
+  /* Chart series order: palette colors only */
+  --eb-series-1: #14385E; --eb-series-2: #0073BB; --eb-series-3: #00AEEF;
+  --eb-series-4: #F3702E; --eb-series-5: #E5E6E5;
+}
+
+/* DARK mode: page flips to a deep navy; the logo flips to the reverse (white) version. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --eb-bg: #0E2740; --eb-surface: #14385E; --eb-text: #F2F4F6; --eb-heading: #FFFFFF;
+    --eb-link: #5CC8F5; --eb-eyebrow: #F3702E; --eb-line: rgba(255,255,255,.2);
+    --eb-focus: #00AEEF; --eb-logo-fill: #FFFFFF;
+  }
+}
+:root[data-theme="dark"] {
+  --eb-bg: #0E2740; --eb-surface: #14385E; --eb-text: #F2F4F6; --eb-heading: #FFFFFF;
+  --eb-link: #5CC8F5; --eb-eyebrow: #F3702E; --eb-line: rgba(255,255,255,.2);
+  --eb-focus: #00AEEF; --eb-logo-fill: #FFFFFF;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--eb-bg); color: var(--eb-text);
+  font-family: var(--eb-font-body); font-size: 1rem; line-height: 1.5; }
+
+/* ---------- Logo ----------
+   Inline the paths from assets/ensight-logo-*.svg and give the <svg> class="eb-logo".
+   Clear space on all four sides = height of the "E" = about 11.2% of the logo width.
+   Never narrower than 1 inch (96 CSS px). Never stretch: leave height:auto. */
+.eb-logo { --eb-logo-w: 180px; display: block; width: var(--eb-logo-w); min-width: 96px; height: auto; flex: none; }
+.eb-logo path { fill: currentColor; }
+.eb-logo-clear { padding: calc(var(--eb-logo-w, 180px) * 0.112); }
+.eb-logo--themed { color: var(--eb-logo-fill); }   /* navy on light, white on dark */
+
+/* ---------- Header band: always navy, always the reverse (white) logo ---------- */
+.eb-header { background: var(--eb-navy); color: #fff; border-bottom: 6px solid var(--eb-orange);
+  padding-top: env(safe-area-inset-top, 0px); }
+.eb-header__inner { display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  max-width: 72rem; margin: 0 auto; padding: 1rem 1.25rem; }
+.eb-header .eb-logo { color: #fff; }
+.eb-product { font-family: var(--eb-font-headline); font-weight: 900; font-size: 1.5rem;
+  line-height: calc(1em + 2px); color: #fff; margin: 0; }
+
+@media (max-width: 32rem) {
+  .eb-header__inner { padding: .75rem 1rem; }
+  .eb-header .eb-logo { --eb-logo-w: 130px; }
+  .eb-product { font-size: 1.125rem; text-align: right; }
+}
+
+/* ---------- Type ----------
+   Brand leading: headlines = point size + 2. Body is 1.5 on screen (print spec is size + 4;
+   see references/brand-guidelines.md for why we deviate for web). */
+h1, h2, h3, .eb-h { font-family: var(--eb-font-headline); font-weight: 900; color: var(--eb-heading);
+  line-height: calc(1em + 2px); margin: 0 0 .5em; }
+h1 { font-size: clamp(2rem, 5vw, 3.25rem); }
+h2 { font-size: clamp(1.5rem, 3.5vw, 2.25rem); }
+h3 { font-size: 1.375rem; }
+.eb-display { font-family: var(--eb-font-display); font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
+.eb-eyebrow { font-weight: 700; font-size: .8125rem; letter-spacing: .22em; text-transform: uppercase; color: var(--eb-eyebrow); }
+
+/* ---------- Brush underline (the painted swash under section titles) ----------
+   Wrap the title text in <span class="eb-brush">. Color with --eb-brush (orange default). */
+.eb-brush { position: relative; display: inline-block; z-index: 0; }
+.eb-brush::after { content: ""; position: absolute; left: -.15em; right: -.1em; bottom: -.12em; height: .32em; z-index: -1;
+  background: var(--eb-brush, var(--eb-orange));
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'><path d='M3 4 L120 2 L197 1 L199 8 L150 10 L60 12 L1 13 Z'/></svg>") center/100% 100% no-repeat;
+          mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'><path d='M3 4 L120 2 L197 1 L199 8 L150 10 L60 12 L1 13 Z'/></svg>") center/100% 100% no-repeat; }
+.eb-brush--blue { --eb-brush: var(--eb-blue); }
+.eb-brush--sky  { --eb-brush: var(--eb-sky); }
+
+/* ---------- Isometric lattice background motif ----------
+   Put .eb-lattice on a section; the lines sit behind content at low opacity. */
+.eb-lattice { position: relative; isolation: isolate; }
+.eb-lattice::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .24; pointer-events: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='138.56' height='240' viewBox='0 0 138.56 240'><g fill='none' stroke='%2300AEEF' stroke-width='1.2'><path d='M0 80 L69.28 40 L138.56 80 M0 160 L69.28 200 L138.56 160 M69.28 0 V40 M69.28 200 V240 M0 80 V160 M138.56 80 V160'/></g></svg>");
+  background-size: 83.14px 144px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent);
+          mask-image: linear-gradient(to bottom, #000 35%, transparent); }
+
+/* ---------- Controls ---------- */
+a { color: var(--eb-link); }
+:focus-visible { outline: 3px solid var(--eb-focus); outline-offset: 2px; }
+.eb-btn { font: 700 1rem/1 var(--eb-font-body); letter-spacing: .02em; padding: .8rem 1.25rem; min-height: 44px;
+  cursor: pointer; border: 2px solid var(--eb-navy); background: var(--eb-navy); color: #fff; border-radius: 2px; }
+.eb-btn:hover { background: var(--eb-blue); border-color: var(--eb-blue); }
+.eb-btn--accent { background: var(--eb-orange); border-color: var(--eb-orange); color: var(--eb-navy); font-size: 1.125rem; } /* navy on orange = 4.1:1, so keep it large + bold */
+.eb-btn--accent:hover { background: #fff; border-color: var(--eb-orange); color: var(--eb-navy); }
+.eb-btn--ghost { background: transparent; color: var(--eb-heading); border-color: currentColor; }
+.eb-btn--ghost:hover { background: var(--eb-navy); border-color: var(--eb-navy); color: #fff; }
+input, select, textarea { font: inherit; color: var(--eb-text); background: var(--eb-bg);
+  border: 2px solid var(--eb-line); border-radius: 2px; padding: .65rem .75rem; min-height: 44px; }
+input:focus, select:focus, textarea:focus { border-color: var(--eb-blue); }
+label { font-weight: 700; }
+
+/* ---------- Surfaces ---------- */
+.eb-card { background: var(--eb-surface); border-top: 4px solid var(--eb-orange); padding: 1.25rem; border-radius: 2px; }
+.eb-band { background: var(--eb-navy); color: #fff; }
+.eb-band h1, .eb-band h2, .eb-band h3 { color: #fff; }
+.eb-scroll-x { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th { background: var(--eb-navy); color: #fff; text-align: left; font-family: var(--eb-font-headline); font-weight: 900; }
+th, td { padding: .6rem .75rem; border-bottom: 1px solid var(--eb-line); }
+
+/* ---------- Footer ---------- */
+.eb-footer { background: var(--eb-navy); color: #fff; border-top: 6px solid var(--eb-orange); margin-top: 3rem;
+  padding: 1.5rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom, 0px)); }
+.eb-footer__inner { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: center; justify-content: space-between;
+  max-width: 72rem; margin: 0 auto; }
+.eb-footer a { color: #fff; }
+.eb-footer small { color: #D5DCE4; }
+
+/* ---- App-specific styles go below this line ---- */
+body { min-height: 100vh; display: flex; flex-direction: column; }
+.eb-main { flex: 1 0 auto; width: 100%; max-width: 72rem; margin: 0 auto; padding: 2rem 1.25rem; }
+.eb-footer { margin-top: 0; }
+/* ---- DXF Etch Converter ---- */
+.eb-main { max-width: 60rem; }
+.lead { font-size: 1.125rem; max-width: 44rem; margin: 0 0 1.5rem; }
+h1 { margin-bottom: .6em; }
+
+.drop { border: 2px dashed var(--eb-line); border-radius: 2px; padding: 2.5rem 1.25rem; text-align: center;
+  background: var(--eb-bg); transition: border-color .15s, background-color .15s; }
+.drop.is-over { border-color: var(--eb-blue); border-style: solid; background: var(--eb-surface); }
+.drop__title { font-size: clamp(1.375rem, 3vw, 1.75rem); margin-bottom: .25em; }
+.drop__or { margin: 0 0 .75rem; }
+.drop__buttons { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: center; }
+.drop__note { margin: 1.25rem auto 0; max-width: 34rem; font-size: .9375rem; }
+.status { min-height: 1.5em; margin: .75rem 0 0; font-weight: 500; }
+
+.results { margin-top: 2.5rem; }
+.results__head { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; justify-content: space-between;
+  border-bottom: 4px solid var(--eb-orange); padding-bottom: 1rem; }
+.results__head h2 { margin-bottom: .2em; }
+.results__summary { margin: 0; }
+.results__actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.eb-btn:disabled { opacity: .45; cursor: not-allowed; }
+.results__hint { font-size: .9375rem; margin-top: 1rem; }
+
+.files { list-style: none; margin: 0; padding: 0; }
+.file { border-bottom: 1px solid var(--eb-line); }
+.file summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name chip" "info info";
+  gap: .25rem 1rem; align-items: center; padding: .85rem .5rem; cursor: pointer; min-height: 44px; list-style: none; }
+.file summary::-webkit-details-marker { display: none; }
+.file summary::before { content: ""; grid-row: 1 / span 2; }
+.file summary:hover { background: var(--eb-surface); }
+.file__name { grid-area: name; font-weight: 700; overflow-wrap: anywhere; }
+.file__name::before { content: "\25B8"; display: inline-block; width: 1.1em; color: var(--eb-heading); transition: transform .15s; }
+.file details[open] .file__name::before { transform: rotate(90deg); }
+.file__info { grid-area: info; font-size: .9375rem; padding-left: 1.1em; }
+.chip { grid-area: chip; font-size: .8125rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  padding: .3rem .6rem; border-radius: 2px; border: 2px solid currentColor; white-space: nowrap; }
+.chip--ok { color: var(--eb-link); }
+.chip--none { color: var(--eb-text); opacity: .75; }
+.chip--check { background: var(--eb-orange); border-color: var(--eb-orange); color: var(--eb-navy); }
+.chip--fail { background: var(--eb-heading); border-color: var(--eb-heading); color: var(--eb-bg); }
+.file__body { padding: .25rem .5rem 1.25rem 1.6rem; }
+.file__warn { font-weight: 700; margin: 0 0 .25rem; }
+.file__body ul { margin: 0 0 1rem; padding-left: 1.25rem; font-size: .9375rem; }
+.file__body li { margin: .2rem 0; overflow-wrap: anywhere; }
+.file__body figure { margin: 0 0 1rem; }
+
+.preview { display: block; width: 100%; height: auto; max-height: 22rem; background: var(--eb-bg);
+  border: 1px solid var(--eb-line); border-radius: 2px; }
+.ln { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.ln--other { stroke: var(--eb-text); stroke-width: 1.2; }
+.ln--etch { stroke: #E11D1D; stroke-width: 2.6; }   /* shows the DXF's own red, not a brand color */
+.ln--blue { stroke: #2563EB; stroke-width: 2.6; }   /* shows the DXF's own blue */
+figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem 1rem; font-size: .875rem; margin-top: .5rem; }
+.legend { white-space: nowrap; }
+.key { display: inline-block; width: 1.5rem; height: 0; border-top: 3px solid; vertical-align: middle; margin-right: .4rem; }
+.key--etch { border-color: #E11D1D; }
+.key--other { border-color: var(--eb-text); border-top-width: 2px; }
+.key--blue { border-color: #2563EB; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ln--etch, :root:not([data-theme="light"]) .key--etch { stroke: #FF5A5A; border-color: #FF5A5A; }
+  :root:not([data-theme="light"]) .ln--blue, :root:not([data-theme="light"]) .key--blue { stroke: #6EA8FF; border-color: #6EA8FF; }
+}
+
+.about { margin-top: 3rem; }
+.about__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem; }
+.eb-card h3 { margin-bottom: .4em; }
+.eb-card ul { margin: 0; padding-left: 1.2rem; }
+.eb-card li { margin: .35rem 0; }
+.about__script { margin-top: 1.25rem; }
+code { font-size: .9em; background: var(--eb-surface); padding: .1em .35em; border-radius: 2px; overflow-wrap: anywhere; }
+
+</style>
+</head>
+<body>
+<header class="eb-header">
+  <div class="eb-header__inner">
+    <!-- Reverse (white) logo on the navy band: correct in light and dark mode -->
+    <svg class="eb-logo" viewBox="137.88 167.48 336.24 59.60" role="img" aria-label="EnSight" xmlns="http://www.w3.org/2000/svg">
+<path d="M 185.351562 216.226562 L 185.351562 178.449219 L 223.597656 178.449219 L 223.597656 186.503906 L 195.828125 186.503906 L 195.828125 192.746094 L 222.167969 192.746094 L 222.167969 200.800781 L 195.828125 200.800781 L 195.828125 208.167969 L 223.984375 208.167969 L 223.984375 216.226562 Z M 185.351562 216.226562 "/>
+<path d="M 265.320312 216.226562 L 265.320312 195.257812 C 265.320312 193.855469 265.203125 192.589844 264.96875 191.457031 C 264.734375 190.324219 264.292969 189.351562 263.648438 188.542969 C 263.003906 187.734375 262.105469 187.109375 260.953125 186.664062 C 259.796875 186.21875 258.3125 185.996094 256.5 185.996094 C 255.117188 185.996094 253.671875 186.183594 252.152344 186.554688 C 250.636719 186.925781 249.136719 187.421875 247.648438 188.039062 C 246.160156 188.65625 244.738281 189.375 243.386719 190.191406 C 242.03125 191.007812 240.828125 191.859375 239.777344 192.75 L 239.777344 216.226562 L 229.671875 216.226562 L 229.671875 178.804688 L 239.777344 178.804688 L 239.777344 183.925781 C 241.050781 183.203125 242.402344 182.476562 243.835938 181.761719 C 245.269531 181.042969 246.792969 180.394531 248.410156 179.8125 C 250.027344 179.234375 251.742188 178.761719 253.558594 178.398438 C 255.371094 178.035156 257.289062 177.851562 259.304688 177.851562 C 261.828125 177.851562 264.085938 178.15625 266.070312 178.765625 C 268.058594 179.375 269.742188 180.238281 271.121094 181.351562 C 272.503906 182.46875 273.5625 183.824219 274.296875 185.410156 C 275.03125 187 275.398438 188.773438 275.398438 190.734375 L 275.398438 216.226562 Z M 265.320312 216.226562 "/>
+<path d="M 313.652344 198.101562 C 312.605469 197.308594 311.382812 196.617188 310.015625 196.039062 C 308.753906 195.503906 307.402344 195.019531 306.007812 194.59375 C 304.660156 194.183594 303.242188 193.789062 301.785156 193.429688 C 300.386719 193.082031 299.03125 192.738281 297.714844 192.398438 C 296.4375 192.070312 295.226562 191.71875 294.113281 191.351562 C 293.082031 191.015625 292.183594 190.640625 291.4375 190.238281 C 290.851562 189.917969 290.398438 189.574219 290.09375 189.207031 C 289.980469 189.074219 289.914062 188.941406 289.914062 188.683594 C 289.914062 188.144531 290.070312 187.875 290.207031 187.695312 C 290.492188 187.324219 290.960938 186.992188 291.605469 186.699219 C 292.425781 186.332031 293.480469 186.050781 294.738281 185.863281 C 296.109375 185.660156 297.707031 185.558594 299.492188 185.558594 C 300.949219 185.558594 302.289062 185.644531 303.464844 185.808594 C 304.667969 185.976562 305.75 186.1875 306.691406 186.429688 C 307.601562 186.664062 308.417969 186.933594 309.109375 187.222656 C 309.882812 187.546875 310.558594 187.855469 311.128906 188.128906 L 314.800781 189.914062 L 314.800781 180.433594 L 312.894531 179.933594 C 311.839844 179.660156 310.804688 179.402344 309.777344 179.160156 C 308.730469 178.910156 307.640625 178.6875 306.535156 178.496094 C 305.425781 178.304688 304.257812 178.148438 303.070312 178.03125 C 300.746094 177.804688 298.109375 177.785156 295.460938 178.03125 C 294.171875 178.152344 292.910156 178.347656 291.707031 178.617188 C 290.449219 178.894531 289.253906 179.28125 288.144531 179.765625 C 286.945312 180.285156 285.875 180.945312 284.964844 181.726562 C 283.980469 182.570312 283.195312 183.589844 282.632812 184.75 C 282.050781 185.945312 281.753906 187.300781 281.753906 188.777344 C 281.753906 190.359375 282.144531 191.792969 282.90625 193.039062 C 283.59375 194.160156 284.523438 195.152344 285.671875 195.992188 C 286.714844 196.753906 287.941406 197.417969 289.3125 197.976562 C 290.558594 198.476562 291.902344 198.9375 293.304688 199.34375 C 294.664062 199.734375 296.078125 200.101562 297.511719 200.433594 C 298.894531 200.753906 300.230469 201.082031 301.523438 201.417969 C 302.773438 201.738281 303.972656 202.09375 305.097656 202.46875 C 306.105469 202.808594 306.984375 203.195312 307.707031 203.617188 C 308.292969 203.960938 308.746094 204.34375 309.050781 204.75 C 309.230469 204.988281 309.308594 205.238281 309.308594 205.585938 C 309.308594 206.273438 309.09375 206.613281 308.929688 206.808594 C 308.558594 207.261719 307.984375 207.648438 307.21875 207.96875 C 306.269531 208.363281 305.097656 208.660156 303.738281 208.855469 C 302.277344 209.058594 300.65625 209.160156 298.910156 209.160156 C 296.441406 209.160156 294.0625 208.9375 291.835938 208.496094 C 289.734375 208.082031 287.707031 207.296875 285.8125 206.167969 L 281.945312 203.867188 L 281.945312 213.832031 L 283.679688 214.421875 C 285.878906 215.175781 288.226562 215.777344 290.648438 216.210938 C 293.097656 216.644531 295.84375 216.867188 298.816406 216.867188 C 300.113281 216.867188 301.449219 216.8125 302.789062 216.703125 C 304.171875 216.59375 305.53125 216.398438 306.820312 216.121094 C 308.164062 215.835938 309.449219 215.441406 310.644531 214.949219 C 311.929688 214.417969 313.082031 213.730469 314.066406 212.90625 C 315.113281 212.027344 315.957031 210.96875 316.574219 209.742188 C 317.210938 208.476562 317.535156 207.011719 317.535156 205.394531 C 317.535156 203.804688 317.152344 202.359375 316.398438 201.105469 C 315.714844 199.972656 314.792969 198.960938 313.652344 198.101562 "/>
+<path d="M 321.621094 216.226562 L 329.710938 216.226562 L 329.710938 178.449219 L 321.621094 178.449219 Z M 321.621094 216.226562 "/>
+<path d="M 355.871094 202.746094 L 369.160156 202.746094 L 369.160156 208.109375 C 369.089844 208.125 369.015625 208.140625 368.945312 208.15625 C 368.113281 208.328125 367.175781 208.484375 366.152344 208.628906 C 365.136719 208.769531 364.03125 208.886719 362.867188 208.980469 C 361.730469 209.066406 360.5625 209.113281 359.394531 209.113281 C 356.507812 209.113281 353.980469 208.792969 351.882812 208.152344 C 349.863281 207.542969 348.183594 206.695312 346.886719 205.644531 C 345.636719 204.628906 344.730469 203.457031 344.117188 202.070312 C 343.496094 200.65625 343.183594 199.070312 343.183594 197.359375 C 343.183594 195.511719 343.503906 193.84375 344.140625 192.402344 C 344.761719 191.003906 345.667969 189.84375 346.917969 188.863281 C 348.214844 187.839844 349.898438 187.03125 351.929688 186.460938 C 354.054688 185.863281 356.613281 185.558594 359.535156 185.558594 C 360.941406 185.558594 362.273438 185.660156 363.488281 185.859375 C 364.714844 186.058594 365.871094 186.332031 366.925781 186.671875 C 367.980469 187.011719 368.976562 187.410156 369.875 187.859375 C 370.824219 188.328125 371.71875 188.832031 372.539062 189.347656 L 376.464844 191.820312 L 376.464844 181.867188 L 374.890625 181.210938 C 373.710938 180.71875 372.515625 180.265625 371.34375 179.859375 C 370.136719 179.445312 368.882812 179.082031 367.617188 178.785156 C 366.339844 178.488281 364.988281 178.257812 363.597656 178.09375 C 362.207031 177.933594 360.695312 177.851562 359.097656 177.851562 C 356.964844 177.851562 354.886719 178.023438 352.917969 178.351562 C 350.921875 178.6875 349.023438 179.195312 347.28125 179.863281 C 345.492188 180.550781 343.839844 181.433594 342.359375 182.492188 C 340.835938 183.582031 339.515625 184.878906 338.433594 186.347656 C 337.347656 187.824219 336.496094 189.5 335.90625 191.335938 C 335.320312 193.15625 335.023438 195.183594 335.023438 197.359375 C 335.023438 200.628906 335.671875 203.542969 336.949219 206.019531 C 338.222656 208.492188 340.003906 210.570312 342.246094 212.207031 C 344.421875 213.789062 347.011719 214.980469 349.9375 215.75 C 352.765625 216.492188 355.863281 216.867188 359.144531 216.867188 C 360.707031 216.867188 362.226562 216.808594 363.664062 216.691406 C 365.101562 216.574219 366.511719 216.402344 367.851562 216.179688 C 369.207031 215.949219 370.535156 215.667969 371.789062 215.332031 C 373.046875 215 374.308594 214.613281 375.539062 214.179688 L 377.246094 213.578125 L 377.246094 194.851562 L 355.871094 194.851562 Z M 355.871094 202.746094 "/>
+<path d="M 416.03125 192.519531 L 391.882812 192.519531 L 391.882812 178.449219 L 383.796875 178.449219 L 383.796875 216.226562 L 391.882812 216.226562 L 391.882812 200.34375 L 416.03125 200.34375 L 416.03125 216.226562 L 424.117188 216.226562 L 424.117188 178.449219 L 416.03125 178.449219 Z M 416.03125 192.519531 "/>
+<path d="M 429.972656 178.449219 L 429.972656 186.273438 L 444.828125 186.273438 L 444.828125 216.226562 L 452.894531 216.226562 L 452.894531 186.273438 L 467.75 186.273438 L 467.75 178.449219 Z M 429.972656 178.449219 "/>
+<path d="M 156.074219 168.480469 L 138.878906 178.40625 L 138.878906 216.152344 L 156.074219 226.078125 L 173.269531 216.152344 L 173.269531 178.40625 Z M 156.074219 204.253906 L 143.992188 197.28125 L 156.074219 190.304688 L 168.15625 197.28125 Z M 152.664062 188.335938 L 142.289062 194.328125 L 142.289062 182.347656 Z M 159.484375 188.335938 L 169.863281 182.347656 L 169.863281 194.328125 Z M 168.15625 179.390625 L 156.074219 186.367188 L 143.992188 179.390625 L 156.074219 172.417969 Z M 142.289062 200.234375 L 154.371094 207.210938 L 154.371094 221.15625 L 142.289062 214.183594 Z M 157.78125 221.15625 L 157.78125 207.207031 L 169.863281 200.234375 L 169.863281 214.183594 Z M 157.78125 221.15625 "/>
+<path d="M 470.578125 180.519531 L 470.816406 180.519531 C 471.09375 180.519531 471.316406 180.425781 471.316406 180.199219 C 471.316406 180.003906 471.171875 179.871094 470.855469 179.871094 C 470.722656 179.871094 470.632812 179.886719 470.578125 179.898438 Z M 470.566406 181.730469 L 470.0625 181.730469 L 470.0625 179.582031 C 470.261719 179.542969 470.539062 179.503906 470.894531 179.503906 C 471.304688 179.503906 471.488281 179.570312 471.648438 179.675781 C 471.765625 179.765625 471.855469 179.9375 471.855469 180.136719 C 471.855469 180.386719 471.671875 180.570312 471.410156 180.648438 L 471.410156 180.675781 C 471.621094 180.742188 471.738281 180.914062 471.804688 181.203125 C 471.871094 181.53125 471.910156 181.664062 471.964844 181.730469 L 471.421875 181.730469 C 471.355469 181.652344 471.316406 181.46875 471.25 181.21875 C 471.210938 180.980469 471.078125 180.875 470.800781 180.875 L 470.566406 180.875 Z M 470.894531 178.882812 C 469.945312 178.882812 469.230469 179.660156 469.230469 180.609375 C 469.230469 181.570312 469.945312 182.339844 470.921875 182.339844 C 471.871094 182.351562 472.570312 181.570312 472.570312 180.609375 C 472.570312 179.660156 471.871094 178.882812 470.910156 178.882812 Z M 470.921875 178.449219 C 472.160156 178.449219 473.121094 179.410156 473.121094 180.609375 C 473.121094 181.835938 472.160156 182.785156 470.910156 182.785156 C 469.667969 182.785156 468.679688 181.835938 468.679688 180.609375 C 468.679688 179.410156 469.667969 178.449219 470.910156 178.449219 Z M 470.921875 178.449219 "/>
+</svg>
+    <p class="eb-product">DXF Etch Converter</p>
+  </div>
+</header>
+
+<main class="eb-main">
+  <section class="intro" aria-labelledby="title">
+    <h1 id="title"><span class="eb-brush">Turn ETCH lines red</span></h1>
+    <p class="lead">Some cutting software doesn't read the blue etch lines in our DXF files and cuts them instead. Add the files here and this page sets everything on the ETCH layer to red, then checks for any blue lines left outside that layer.</p>
+  </section>
+
+  <section id="drop" class="drop eb-lattice" aria-labelledby="drop-title">
+    <h2 id="drop-title" class="drop__title">Drop DXF files or a folder here</h2>
+    <p class="drop__or">or</p>
+    <div class="drop__buttons">
+      <button type="button" id="pick-files" class="eb-btn eb-btn--accent">Choose files</button>
+      <button type="button" id="pick-folder" class="eb-btn eb-btn--ghost">Choose folder</button>
+    </div>
+    <input type="file" id="file-input" accept=".dxf,.DXF" multiple hidden>
+    <input type="file" id="folder-input" webkitdirectory multiple hidden>
+    <p class="drop__note">Your files stay on your computer. Everything runs in this browser tab and nothing is uploaded.</p>
+  </section>
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+
+  <section id="results" class="results" aria-labelledby="results-title" hidden>
+    <div class="results__head">
+      <div>
+        <h2 id="results-title">Results</h2>
+        <p id="summary" class="results__summary"></p>
+      </div>
+      <div class="results__actions">
+        <button type="button" id="zip" class="eb-btn eb-btn--accent">Download all (ZIP)</button>
+        <button type="button" id="clear" class="eb-btn eb-btn--ghost">Clear list</button>
+      </div>
+    </div>
+    <ul id="results-body" class="files"></ul>
+    <p class="results__hint">Converted files keep their original names. Files with no ETCH layer are included unchanged so the set stays complete.</p>
+  </section>
+
+  <section class="about" aria-labelledby="about-title">
+    <h2 id="about-title">What this page does</h2>
+    <div class="about__grid">
+      <div class="eb-card">
+        <h3>Changes</h3>
+        <ul>
+          <li>Sets the ETCH layer to red (AutoCAD color 1).</li>
+          <li>Sets every item on ETCH to red as well: lines, arcs, circles, polylines and text, including inside blocks. Software that ignores layer colors still sees red.</li>
+          <li>Matches the layer name in any case: ETCH, Etch or etch.</li>
+          <li>Changes nothing else. Geometry, layers, units and file names stay the same.</li>
+        </ul>
+      </div>
+      <div class="eb-card">
+        <h3>Flags for a check</h3>
+        <ul>
+          <li>Blue on any layer other than ETCH, in any shade. These are left as they are, so you can decide what they are.</li>
+          <li>Anything on ETCH that still wouldn't show red, such as a blue line saved inside a block that sits on ETCH.</li>
+          <li>Files that can't be read. Binary DXF files aren't supported; save them as ASCII DXF.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="about__script">Converting hundreds of files on your own computer? Use the <a href="etch_to_red.py" download>Python version of this tool</a>. It does the same conversion and check on a whole folder: <code>python etch_to_red.py "path/to/folder"</code> (needs <code>pip install ezdxf</code>).</p>
+  </section>
+</main>
+
+<footer class="eb-footer">
+  <div class="eb-footer__inner">
+    <svg class="eb-logo" style="--eb-logo-w:140px" viewBox="137.88 167.48 336.24 59.60" role="img" aria-label="EnSight" xmlns="http://www.w3.org/2000/svg">
+<path d="M 185.351562 216.226562 L 185.351562 178.449219 L 223.597656 178.449219 L 223.597656 186.503906 L 195.828125 186.503906 L 195.828125 192.746094 L 222.167969 192.746094 L 222.167969 200.800781 L 195.828125 200.800781 L 195.828125 208.167969 L 223.984375 208.167969 L 223.984375 216.226562 Z M 185.351562 216.226562 "/>
+<path d="M 265.320312 216.226562 L 265.320312 195.257812 C 265.320312 193.855469 265.203125 192.589844 264.96875 191.457031 C 264.734375 190.324219 264.292969 189.351562 263.648438 188.542969 C 263.003906 187.734375 262.105469 187.109375 260.953125 186.664062 C 259.796875 186.21875 258.3125 185.996094 256.5 185.996094 C 255.117188 185.996094 253.671875 186.183594 252.152344 186.554688 C 250.636719 186.925781 249.136719 187.421875 247.648438 188.039062 C 246.160156 188.65625 244.738281 189.375 243.386719 190.191406 C 242.03125 191.007812 240.828125 191.859375 239.777344 192.75 L 239.777344 216.226562 L 229.671875 216.226562 L 229.671875 178.804688 L 239.777344 178.804688 L 239.777344 183.925781 C 241.050781 183.203125 242.402344 182.476562 243.835938 181.761719 C 245.269531 181.042969 246.792969 180.394531 248.410156 179.8125 C 250.027344 179.234375 251.742188 178.761719 253.558594 178.398438 C 255.371094 178.035156 257.289062 177.851562 259.304688 177.851562 C 261.828125 177.851562 264.085938 178.15625 266.070312 178.765625 C 268.058594 179.375 269.742188 180.238281 271.121094 181.351562 C 272.503906 182.46875 273.5625 183.824219 274.296875 185.410156 C 275.03125 187 275.398438 188.773438 275.398438 190.734375 L 275.398438 216.226562 Z M 265.320312 216.226562 "/>
+<path d="M 313.652344 198.101562 C 312.605469 197.308594 311.382812 196.617188 310.015625 196.039062 C 308.753906 195.503906 307.402344 195.019531 306.007812 194.59375 C 304.660156 194.183594 303.242188 193.789062 301.785156 193.429688 C 300.386719 193.082031 299.03125 192.738281 297.714844 192.398438 C 296.4375 192.070312 295.226562 191.71875 294.113281 191.351562 C 293.082031 191.015625 292.183594 190.640625 291.4375 190.238281 C 290.851562 189.917969 290.398438 189.574219 290.09375 189.207031 C 289.980469 189.074219 289.914062 188.941406 289.914062 188.683594 C 289.914062 188.144531 290.070312 187.875 290.207031 187.695312 C 290.492188 187.324219 290.960938 186.992188 291.605469 186.699219 C 292.425781 186.332031 293.480469 186.050781 294.738281 185.863281 C 296.109375 185.660156 297.707031 185.558594 299.492188 185.558594 C 300.949219 185.558594 302.289062 185.644531 303.464844 185.808594 C 304.667969 185.976562 305.75 186.1875 306.691406 186.429688 C 307.601562 186.664062 308.417969 186.933594 309.109375 187.222656 C 309.882812 187.546875 310.558594 187.855469 311.128906 188.128906 L 314.800781 189.914062 L 314.800781 180.433594 L 312.894531 179.933594 C 311.839844 179.660156 310.804688 179.402344 309.777344 179.160156 C 308.730469 178.910156 307.640625 178.6875 306.535156 178.496094 C 305.425781 178.304688 304.257812 178.148438 303.070312 178.03125 C 300.746094 177.804688 298.109375 177.785156 295.460938 178.03125 C 294.171875 178.152344 292.910156 178.347656 291.707031 178.617188 C 290.449219 178.894531 289.253906 179.28125 288.144531 179.765625 C 286.945312 180.285156 285.875 180.945312 284.964844 181.726562 C 283.980469 182.570312 283.195312 183.589844 282.632812 184.75 C 282.050781 185.945312 281.753906 187.300781 281.753906 188.777344 C 281.753906 190.359375 282.144531 191.792969 282.90625 193.039062 C 283.59375 194.160156 284.523438 195.152344 285.671875 195.992188 C 286.714844 196.753906 287.941406 197.417969 289.3125 197.976562 C 290.558594 198.476562 291.902344 198.9375 293.304688 199.34375 C 294.664062 199.734375 296.078125 200.101562 297.511719 200.433594 C 298.894531 200.753906 300.230469 201.082031 301.523438 201.417969 C 302.773438 201.738281 303.972656 202.09375 305.097656 202.46875 C 306.105469 202.808594 306.984375 203.195312 307.707031 203.617188 C 308.292969 203.960938 308.746094 204.34375 309.050781 204.75 C 309.230469 204.988281 309.308594 205.238281 309.308594 205.585938 C 309.308594 206.273438 309.09375 206.613281 308.929688 206.808594 C 308.558594 207.261719 307.984375 207.648438 307.21875 207.96875 C 306.269531 208.363281 305.097656 208.660156 303.738281 208.855469 C 302.277344 209.058594 300.65625 209.160156 298.910156 209.160156 C 296.441406 209.160156 294.0625 208.9375 291.835938 208.496094 C 289.734375 208.082031 287.707031 207.296875 285.8125 206.167969 L 281.945312 203.867188 L 281.945312 213.832031 L 283.679688 214.421875 C 285.878906 215.175781 288.226562 215.777344 290.648438 216.210938 C 293.097656 216.644531 295.84375 216.867188 298.816406 216.867188 C 300.113281 216.867188 301.449219 216.8125 302.789062 216.703125 C 304.171875 216.59375 305.53125 216.398438 306.820312 216.121094 C 308.164062 215.835938 309.449219 215.441406 310.644531 214.949219 C 311.929688 214.417969 313.082031 213.730469 314.066406 212.90625 C 315.113281 212.027344 315.957031 210.96875 316.574219 209.742188 C 317.210938 208.476562 317.535156 207.011719 317.535156 205.394531 C 317.535156 203.804688 317.152344 202.359375 316.398438 201.105469 C 315.714844 199.972656 314.792969 198.960938 313.652344 198.101562 "/>
+<path d="M 321.621094 216.226562 L 329.710938 216.226562 L 329.710938 178.449219 L 321.621094 178.449219 Z M 321.621094 216.226562 "/>
+<path d="M 355.871094 202.746094 L 369.160156 202.746094 L 369.160156 208.109375 C 369.089844 208.125 369.015625 208.140625 368.945312 208.15625 C 368.113281 208.328125 367.175781 208.484375 366.152344 208.628906 C 365.136719 208.769531 364.03125 208.886719 362.867188 208.980469 C 361.730469 209.066406 360.5625 209.113281 359.394531 209.113281 C 356.507812 209.113281 353.980469 208.792969 351.882812 208.152344 C 349.863281 207.542969 348.183594 206.695312 346.886719 205.644531 C 345.636719 204.628906 344.730469 203.457031 344.117188 202.070312 C 343.496094 200.65625 343.183594 199.070312 343.183594 197.359375 C 343.183594 195.511719 343.503906 193.84375 344.140625 192.402344 C 344.761719 191.003906 345.667969 189.84375 346.917969 188.863281 C 348.214844 187.839844 349.898438 187.03125 351.929688 186.460938 C 354.054688 185.863281 356.613281 185.558594 359.535156 185.558594 C 360.941406 185.558594 362.273438 185.660156 363.488281 185.859375 C 364.714844 186.058594 365.871094 186.332031 366.925781 186.671875 C 367.980469 187.011719 368.976562 187.410156 369.875 187.859375 C 370.824219 188.328125 371.71875 188.832031 372.539062 189.347656 L 376.464844 191.820312 L 376.464844 181.867188 L 374.890625 181.210938 C 373.710938 180.71875 372.515625 180.265625 371.34375 179.859375 C 370.136719 179.445312 368.882812 179.082031 367.617188 178.785156 C 366.339844 178.488281 364.988281 178.257812 363.597656 178.09375 C 362.207031 177.933594 360.695312 177.851562 359.097656 177.851562 C 356.964844 177.851562 354.886719 178.023438 352.917969 178.351562 C 350.921875 178.6875 349.023438 179.195312 347.28125 179.863281 C 345.492188 180.550781 343.839844 181.433594 342.359375 182.492188 C 340.835938 183.582031 339.515625 184.878906 338.433594 186.347656 C 337.347656 187.824219 336.496094 189.5 335.90625 191.335938 C 335.320312 193.15625 335.023438 195.183594 335.023438 197.359375 C 335.023438 200.628906 335.671875 203.542969 336.949219 206.019531 C 338.222656 208.492188 340.003906 210.570312 342.246094 212.207031 C 344.421875 213.789062 347.011719 214.980469 349.9375 215.75 C 352.765625 216.492188 355.863281 216.867188 359.144531 216.867188 C 360.707031 216.867188 362.226562 216.808594 363.664062 216.691406 C 365.101562 216.574219 366.511719 216.402344 367.851562 216.179688 C 369.207031 215.949219 370.535156 215.667969 371.789062 215.332031 C 373.046875 215 374.308594 214.613281 375.539062 214.179688 L 377.246094 213.578125 L 377.246094 194.851562 L 355.871094 194.851562 Z M 355.871094 202.746094 "/>
+<path d="M 416.03125 192.519531 L 391.882812 192.519531 L 391.882812 178.449219 L 383.796875 178.449219 L 383.796875 216.226562 L 391.882812 216.226562 L 391.882812 200.34375 L 416.03125 200.34375 L 416.03125 216.226562 L 424.117188 216.226562 L 424.117188 178.449219 L 416.03125 178.449219 Z M 416.03125 192.519531 "/>
+<path d="M 429.972656 178.449219 L 429.972656 186.273438 L 444.828125 186.273438 L 444.828125 216.226562 L 452.894531 216.226562 L 452.894531 186.273438 L 467.75 186.273438 L 467.75 178.449219 Z M 429.972656 178.449219 "/>
+<path d="M 156.074219 168.480469 L 138.878906 178.40625 L 138.878906 216.152344 L 156.074219 226.078125 L 173.269531 216.152344 L 173.269531 178.40625 Z M 156.074219 204.253906 L 143.992188 197.28125 L 156.074219 190.304688 L 168.15625 197.28125 Z M 152.664062 188.335938 L 142.289062 194.328125 L 142.289062 182.347656 Z M 159.484375 188.335938 L 169.863281 182.347656 L 169.863281 194.328125 Z M 168.15625 179.390625 L 156.074219 186.367188 L 143.992188 179.390625 L 156.074219 172.417969 Z M 142.289062 200.234375 L 154.371094 207.210938 L 154.371094 221.15625 L 142.289062 214.183594 Z M 157.78125 221.15625 L 157.78125 207.207031 L 169.863281 200.234375 L 169.863281 214.183594 Z M 157.78125 221.15625 "/>
+<path d="M 470.578125 180.519531 L 470.816406 180.519531 C 471.09375 180.519531 471.316406 180.425781 471.316406 180.199219 C 471.316406 180.003906 471.171875 179.871094 470.855469 179.871094 C 470.722656 179.871094 470.632812 179.886719 470.578125 179.898438 Z M 470.566406 181.730469 L 470.0625 181.730469 L 470.0625 179.582031 C 470.261719 179.542969 470.539062 179.503906 470.894531 179.503906 C 471.304688 179.503906 471.488281 179.570312 471.648438 179.675781 C 471.765625 179.765625 471.855469 179.9375 471.855469 180.136719 C 471.855469 180.386719 471.671875 180.570312 471.410156 180.648438 L 471.410156 180.675781 C 471.621094 180.742188 471.738281 180.914062 471.804688 181.203125 C 471.871094 181.53125 471.910156 181.664062 471.964844 181.730469 L 471.421875 181.730469 C 471.355469 181.652344 471.316406 181.46875 471.25 181.21875 C 471.210938 180.980469 471.078125 180.875 470.800781 180.875 L 470.566406 180.875 Z M 470.894531 178.882812 C 469.945312 178.882812 469.230469 179.660156 469.230469 180.609375 C 469.230469 181.570312 469.945312 182.339844 470.921875 182.339844 C 471.871094 182.351562 472.570312 181.570312 472.570312 180.609375 C 472.570312 179.660156 471.871094 178.882812 470.910156 178.882812 Z M 470.921875 178.449219 C 472.160156 178.449219 473.121094 179.410156 473.121094 180.609375 C 473.121094 181.835938 472.160156 182.785156 470.910156 182.785156 C 469.667969 182.785156 468.679688 181.835938 468.679688 180.609375 C 468.679688 179.410156 469.667969 178.449219 470.910156 178.449219 Z M 470.921875 178.449219 "/>
+</svg>
+    <small>EnSight Solutions, LLC &middot; 549 Evergreen Road, Strafford, Missouri 65757 &middot; 855.760.4861 &middot; <a href="https://ensightsolutions.us">ensightsolutions.us</a></small>
+  </div>
+</footer>
+<script>
+"use strict";
+/* DXF Etch Converter: runs entirely in the browser; files are never uploaded.
+   Sets everything on the ETCH layer to red (ACI 1) by editing only the color
+   group codes, so the rest of each file stays byte-for-byte the same.
+   Then checks the result as drawn and flags blue outside ETCH, or ETCH items
+   that still would not show red. */
+
+const ETCH = "ETCH";
+const RED = 1;
+const ACI_HEX = "000000ff0000ffff0000ff0000ffff0000ffff00ffffffff808080c0c0c0ff0000ff7f7fa50000a552527f00007f3f3f4c00004c2626260000261313ff3f00ff9f7fa52900a567527f1f007f4f3f4c13004c2f26260900261713ff7f00ffbf7fa55200a57c527f3f007f5f3f4c26004c3926261300261c13ffbf00ffdf7fa57c00a591527f5f007f6f3f4c39004c4226261c00262113ffff00ffff7fa5a500a5a5527f7f007f7f3f4c4c004c4c26262600262613bfff00dfff7f7ca50091a5525f7f006f7f3f394c00424c261c26002126137fff00bfff7f52a5007ca5523f7f005f7f3f264c00394c261326001c26133fff009fff7f29a50067a5521f7f004f7f3f134c002f4c2609260017261300ff007fff7f00a50052a552007f003f7f3f004c00264c2600260013261300ff3f7fff9f00a52952a567007f1f3f7f4f004c13264c2f00260913581700ff7f7fffbf00a55252a57c007f3f3f7f5f004c26264c3900261313581c00ffbf7fffdf00a57c52a591007f5f3f7f6f004c39264c4200261c13585800ffff7fffff00a5a552a5a5007f7f3f7f7f004c4c264c4c00262613585800bfff7fdfff007ca55291a5005f7f3f6f7f00394c26427e001c26135858007fff7fbfff0052a5527ca5003f7f3f5f7f00264c26397e001326131c58003fff7f9fff0029a55267a5001f7f3f4f7f00134c262f7e0009261317580000ff7f7fff0000a55252a500007f3f3f7f00004c26267e0000261313583f00ff9f7fff2900a56752a51f007f4f3f7f13004c2f267e0900261713587f00ffbf7fff5200a57c52a53f007f5f3f7f26004c39267e1300261c1358bf00ffdf7fff7c00a59152a55f007f6f3f7f39004c42264c1c0026581358ff00ffff7fffa500a5a552a57f007f7f3f7f4c004c4c264c260026581358ff00bfff7fdfa5007ca552917f005f7f3f6f4c00394c264226001c581358ff007fff7fbfa50052a5527c7f003f7f3f5f4c00264c263926001358131cff003fff7f9fa50029a552677f001f7f3f4f4c00134c262f260009581317000000656565666666999999ccccccffffff";
+
+/* ------------------------------------------------------------ colors --- */
+function aciRgb(i) {
+  i = Math.abs(i);
+  if (!(i >= 1 && i <= 255)) return null;
+  const h = ACI_HEX.substr(i * 6, 6);
+  return [parseInt(h.substr(0, 2), 16), parseInt(h.substr(2, 2), 16), parseInt(h.substr(4, 2), 16)];
+}
+const intRgb = (n) => [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+const toRgb = (c) => (Array.isArray(c) ? c : aciRgb(c));
+const isBlue = (c) => !!c && c[2] - Math.max(c[0], c[1]) >= 100;
+const isRed = (c) => !!c && c[0] - Math.max(c[1], c[2]) >= 100;
+const colorLabel = (c) => (Array.isArray(c) ? `RGB ${c.join(",")}` : `color ${c}`);
+const isEtch = (name) => (name || "0").trim().toUpperCase() === ETCH;
+
+/* ------------------------------------------------------- read / write --- */
+function bytesToText(buf) {
+  const bytes = new Uint8Array(buf);
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    out += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  }
+  return out; // one char per byte, so writing back is lossless
+}
+function textToBytes(text) {
+  const out = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i) & 255;
+  return out;
+}
+
+function parsePairs(text) {
+  const nl = text.includes("\r\n") ? "\r\n" : "\n";
+  const lines = text.split(/\r?\n/);
+  let tail = "";
+  if (lines.length && lines[lines.length - 1] === "") { lines.pop(); tail = nl; }
+  let extra = null;
+  if (lines.length % 2) extra = lines.pop();
+  const pairs = [];
+  for (let i = 0; i < lines.length; i += 2) {
+    pairs.push({ code: parseInt(lines[i], 10), raw: lines[i], value: lines[i + 1] });
+  }
+  return { pairs, nl, tail, extra };
+}
+function writePairs(doc) {
+  const parts = [];
+  for (const p of doc.pairs) parts.push(p.raw, p.value);
+  if (doc.extra !== null) parts.push(doc.extra);
+  return parts.join(doc.nl) + doc.tail;
+}
+
+/* Split the pair list into objects (each starts at a code-0 pair). */
+function objects(pairs) {
+  const objs = [];
+  let section = null, table = null, cur = null;
+  for (let i = 0; i < pairs.length; i++) {
+    if (pairs[i].code !== 0) continue;
+    if (cur) cur.end = i;
+    const type = pairs[i].value.trim();
+    if (type === "SECTION") section = pairs[i + 1] && pairs[i + 1].value.trim();
+    if (type === "TABLE") table = pairs[i + 1] && pairs[i + 1].value.trim();
+    if (type === "ENDTAB") table = null;
+    cur = { type, start: i, end: pairs.length, section, table };
+    objs.push(cur);
+    if (type === "ENDSEC") section = null;
+  }
+  return objs;
+}
+function firstIndex(pairs, obj, code, from, to) {
+  for (let i = from ?? obj.start + 1; i < (to ?? obj.end); i++) if (pairs[i].code === code) return i;
+  return -1;
+}
+function getVal(pairs, obj, code) {
+  const i = firstIndex(pairs, obj, code);
+  return i < 0 ? null : pairs[i].value.trim();
+}
+/* Where an entity's common data (layer, color) lives: up to its first
+   class-specific subclass marker. */
+function commonRegion(pairs, obj) {
+  const ent = pairs.findIndex((p, i) => i > obj.start && i < obj.end && p.code === 100 && p.value.trim() === "AcDbEntity");
+  const from = ent < 0 ? obj.start + 1 : ent + 1;
+  const next = firstIndex(pairs, obj, 100, from);
+  if (ent < 0 && next >= 0) return [obj.start + 1, next];
+  return [obj.start + 1, next < 0 ? obj.end : next];
+}
+
+/* --------------------------------------------------------- convert --- */
+const SKIP_SET = new Set(["BLOCK", "ENDBLK", "SECTION", "ENDSEC", "EOF"]);
+
+function convert(doc) {
+  const pairs = doc.pairs;
+  const objs = objects(pairs);
+  // Copy padding style from an existing color code, if the file has one.
+  const tpl = pairs.find((p) => p.code === 62);
+  const codeRaw = (code) => (tpl ? String(code).padStart(tpl.raw.length) : String(code));
+  const valRaw = (v) => (tpl ? String(v).padStart(tpl.value.length) : String(v));
+
+  let layers = 0, items = 0;
+  const edits = []; // {obj, region, color, insertAfter}
+
+  for (const o of objs) {
+    if (o.section === "TABLES" && o.table === "LAYER" && o.type === "LAYER") {
+      if (!isEtch(getVal(pairs, o, 2))) continue;
+      const c = firstIndex(pairs, o, 62);
+      const off = c >= 0 && parseInt(pairs[c].value, 10) < 0;
+      edits.push({ from: o.start + 1, to: o.end, color: off ? -RED : RED,
+                   after: [70, 2] });
+      layers++;
+    } else if ((o.section === "ENTITIES" || o.section === "BLOCKS") && !SKIP_SET.has(o.type)) {
+      const [from, to] = commonRegion(pairs, o);
+      const li = firstIndex(pairs, o, 8, from, to);
+      if (li < 0 || !isEtch(pairs[li].value)) continue;
+      edits.push({ from, to, color: RED, after: [8] });
+      if (o.type !== "VERTEX" && o.type !== "SEQEND") items++;
+    }
+  }
+
+  // Apply back to front so earlier indices stay valid.
+  for (const e of edits.reverse()) {
+    let to = e.to;
+    for (let i = to - 1; i >= e.from; i--) {
+      if (pairs[i].code === 420 || pairs[i].code === 430) { pairs.splice(i, 1); to--; }
+    }
+    const c = pairs.slice(e.from, to).findIndex((p) => p.code === 62);
+    if (c >= 0) {
+      const old = pairs[e.from + c].value;
+      pairs[e.from + c].value = /^\s/.test(old) ? String(e.color).padStart(old.length) : String(e.color);
+    } else {
+      let at = -1;
+      for (const code of e.after) {
+        const k = pairs.slice(e.from, to).findIndex((p) => p.code === code);
+        if (k >= 0) { at = e.from + k; break; }
+      }
+      if (at < 0) at = e.from - 1;
+      // keep the usual order: layer, linetype, then color
+      while (at + 1 < to && (pairs[at + 1].code === 6 || pairs[at + 1].code === 347)) at++;
+      pairs.splice(at + 1, 0, { code: 62, raw: codeRaw(62), value: valRaw(e.color) });
+    }
+  }
+  return { layers, items };
+}
+
+/* ----------------------------------------------------- model + scan --- */
+function readModel(pairs) {
+  const objs = objects(pairs);
+  const layers = new Map();
+  const blocks = new Map();
+  const top = [];
+  let block = null, poly = null, insertWithAttribs = null;
+
+  for (const o of objs) {
+    if (o.section === "TABLES" && o.table === "LAYER" && o.type === "LAYER") {
+      const name = getVal(pairs, o, 2) || "";
+      const tc = getVal(pairs, o, 420);
+      const c = getVal(pairs, o, 62);
+      layers.set(name.toUpperCase(), tc !== null ? intRgb(parseInt(tc, 10)) : (c !== null ? Math.abs(parseInt(c, 10)) : 7));
+      continue;
+    }
+    if (o.section !== "ENTITIES" && o.section !== "BLOCKS") continue;
+    if (o.type === "BLOCK") {
+      const name = getVal(pairs, o, 2) || "";
+      block = { name, base: [num(pairs, o, 10), num(pairs, o, 20)], ents: [] };
+      blocks.set(name, block);
+      continue;
+    }
+    if (o.type === "ENDBLK") { block = null; continue; }
+    if (o.type === "SECTION" || o.type === "ENDSEC") continue;
+
+    const e = entity(pairs, o);
+    if (o.type === "VERTEX" && poly) { poly.vertices.push(e); continue; }
+    if (o.type === "SEQEND") { poly = null; insertWithAttribs = null; continue; }
+    if (o.type === "POLYLINE") { e.vertices = []; poly = e; }
+    const list = o.section === "BLOCKS" ? (block ? block.ents : null) : top;
+    if (list) list.push(e);
+  }
+  // Paper space layouts other than the active one live in blocks.
+  for (const [name, b] of blocks) {
+    if (/^\*Paper_Space\d+$/i.test(name)) top.push(...b.ents.map((e) => ({ ...e, layout: name })));
+  }
+  return { layers, blocks, top };
+}
+function num(pairs, o, code, dflt = 0) {
+  const v = getVal(pairs, o, code);
+  return v === null ? dflt : parseFloat(v);
+}
+function entity(pairs, o) {
+  const [from, to] = commonRegion(pairs, o);
+  const layerI = firstIndex(pairs, o, 8, from, to);
+  const colorI = firstIndex(pairs, o, 62, from, to);
+  const tcI = firstIndex(pairs, o, 420, from, to);
+  const g = []; // all group codes, for geometry
+  for (let i = o.start + 1; i < o.end; i++) g.push([pairs[i].code, pairs[i].value.trim()]);
+  return {
+    type: o.type,
+    handle: getVal(pairs, o, 5) || "?",
+    layer: layerI < 0 ? "0" : pairs[layerI].value.trim(),
+    color: tcI >= 0 ? intRgb(parseInt(pairs[tcI].value, 10)) : (colorI >= 0 ? parseInt(pairs[colorI].value, 10) : 256),
+    g,
+  };
+}
+const gv = (e, code, dflt = 0) => { const p = e.g.find((x) => x[0] === code); return p ? parseFloat(p[1]) : dflt; };
+const gs = (e, code) => { const p = e.g.find((x) => x[0] === code); return p ? p[1] : null; };
+
+const NOT_DRAWN = new Set(["ATTDEF", "VIEWPORT", "SEQEND", "VERTEX"]);
+const NAMES = { LINE: "line", ARC: "arc", CIRCLE: "circle", LWPOLYLINE: "polyline", POLYLINE: "polyline",
+  SPLINE: "spline", ELLIPSE: "ellipse", TEXT: "text", MTEXT: "text", ATTRIB: "text", INSERT: "block",
+  HATCH: "hatch", SOLID: "solid fill", POINT: "point", DIMENSION: "dimension" };
+
+function scanAndDraw(model) {
+  const problems = [];
+  const shapes = []; // {pts: [[x,y]...], kind: 'etch'|'blue'|'other'}
+  const layerColor = (name) => (model.layers.has(name.toUpperCase()) ? model.layers.get(name.toUpperCase()) : 7);
+
+  function walk(ents, xf, parentLayer, parentColor, where, depth) {
+    if (depth > 20) return;
+    for (const e of ents) {
+      if (NOT_DRAWN.has(e.type)) continue;
+      let layer = e.layer;
+      if (layer === "0" && parentLayer !== null) layer = parentLayer;
+      let color = e.color;
+      if (color === 256) color = layerColor(layer);
+      else if (color === 0) color = parentColor ?? 7;
+
+      if (e.type === "INSERT" || e.type === "DIMENSION") {
+        const b = model.blocks.get(gs(e, 2) || "");
+        if (b) walk(b.ents, e.type === "INSERT" ? compose(xf, insertXf(e, b)) : xf,
+                    layer, color, `${where} › block "${b.name}"`, depth + 1);
+        continue;
+      }
+      const rgb = toRgb(color);
+      const name = NAMES[e.type] || e.type.toLowerCase();
+      const desc = `${name} on layer "${layer}" in ${where} (handle ${e.handle})`;
+      let kind = "other";
+      if (isEtch(layer)) {
+        kind = isRed(rgb) ? "etch" : (isBlue(rgb) ? "blue" : "other");
+        if (!isRed(rgb)) problems.push({ type: "notred", text: `On ETCH but not red (${colorLabel(color)}): ${desc}` });
+      } else if (isBlue(rgb)) {
+        kind = "blue";
+        problems.push({ type: "blue", text: `Blue outside ETCH (${colorLabel(color)}): ${desc}` });
+      } else if (isRed(rgb)) {
+        kind = "etch";
+      }
+      for (const pts of geometry(e)) shapes.push({ pts: pts.map(xf), kind });
+    }
+  }
+  const ident = (p) => p;
+  const groups = new Map();
+  for (const e of model.top) {
+    const k = e.layout ? `paper space (${e.layout})` : (gv(e, 67) === 1 ? "paper space" : "model space");
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(e);
+  }
+  for (const [where, ents] of groups) {
+    if (where === "model space") walk(ents, ident, null, null, where, 0);
+    else {
+      // paper space: scan only; the preview shows model space
+      const before = shapes.length;
+      walk(ents, ident, null, null, where, 0);
+      shapes.length = before;
+    }
+  }
+  return { problems, shapes };
+}
+
+/* --------------------------------------------------------- geometry --- */
+function compose(outer, inner) { return (p) => outer(inner(p)); }
+function insertXf(e, b) {
+  const ix = gv(e, 10), iy = gv(e, 20);
+  const sx = gv(e, 41, 1), sy = gv(e, 42, 1);
+  const rot = (gv(e, 50) * Math.PI) / 180;
+  const mirror = gv(e, 230, 1) < 0 ? -1 : 1;
+  const [bx, by] = b.base;
+  const c = Math.cos(rot), s = Math.sin(rot);
+  return ([x, y]) => {
+    const px = (x - bx) * sx, py = (y - by) * sy;
+    return [mirror * (ix + px * c - py * s), iy + px * s + py * c];
+  };
+}
+function arcPts(cx, cy, r, a0, a1) {
+  while (a1 <= a0) a1 += 2 * Math.PI;
+  const n = Math.max(8, Math.ceil(((a1 - a0) / (2 * Math.PI)) * 96));
+  const out = [];
+  for (let k = 0; k <= n; k++) { const a = a0 + ((a1 - a0) * k) / n; out.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
+  return out;
+}
+function bulgePts(p1, p2, b) {
+  if (!b) return [p2];
+  const th = 4 * Math.atan(b);
+  const dx = p2[0] - p1[0], dy = p2[1] - p1[1], d = Math.hypot(dx, dy);
+  if (!d) return [p2];
+  const r = d / (2 * Math.sin(th / 2));
+  const a = Math.atan2(dy, dx) + (Math.PI / 2 - th / 2);
+  const cx = p1[0] + r * Math.cos(a), cy = p1[1] + r * Math.sin(a);
+  const st = Math.atan2(p1[1] - cy, p1[0] - cx), R = Math.abs(r);
+  const n = Math.max(4, Math.ceil(Math.abs(th) / (Math.PI / 36)));
+  const out = [];
+  for (let k = 1; k <= n; k++) { const t = st + (th * k) / n; out.push([cx + R * Math.cos(t), cy + R * Math.sin(t)]); }
+  return out;
+}
+function polyPts(verts, closed) {
+  if (!verts.length) return [];
+  const out = [verts[0].p];
+  const n = closed ? verts.length : verts.length - 1;
+  for (let i = 0; i < n; i++) {
+    const a = verts[i], b = verts[(i + 1) % verts.length];
+    out.push(...bulgePts(a.p, b.p, a.bulge));
+  }
+  return out;
+}
+function nurbs(e) {
+  const deg = gv(e, 71, 3);
+  const knots = [], ctrl = [], weights = [], fit = [];
+  let cur = null, fcur = null;
+  for (const [c, v] of e.g) {
+    const f = parseFloat(v);
+    if (c === 40) knots.push(f);
+    else if (c === 41) weights.push(f);
+    else if (c === 10) { cur = [f, 0]; ctrl.push(cur); }
+    else if (c === 20 && cur) cur[1] = f;
+    else if (c === 11) { fcur = [f, 0]; fit.push(fcur); }
+    else if (c === 21 && fcur) fcur[1] = f;
+  }
+  if (ctrl.length < 2 || knots.length !== ctrl.length + deg + 1) return fit.length > 1 ? fit : ctrl;
+  const w = weights.length === ctrl.length ? weights : ctrl.map(() => 1);
+  const lo = knots[deg], hi = knots[knots.length - deg - 1];
+  const N = Math.max(32, ctrl.length * 12), out = [];
+  for (let k = 0; k <= N; k++) {
+    const t = Math.min(lo + ((hi - lo) * k) / N, hi - 1e-12 * Math.max(1, Math.abs(hi)));
+    let s = deg;
+    while (s < knots.length - deg - 2 && t >= knots[s + 1]) s++;
+    const d = [];
+    for (let j = 0; j <= deg; j++) { const i = s - deg + j, wi = w[i]; d.push([ctrl[i][0] * wi, ctrl[i][1] * wi, wi]); }
+    for (let r = 1; r <= deg; r++) {
+      for (let j = deg; j >= r; j--) {
+        const i = s - deg + j, den = knots[i + deg - r + 1] - knots[i];
+        const a = den ? (t - knots[i]) / den : 0;
+        for (let q = 0; q < 3; q++) d[j][q] = (1 - a) * d[j - 1][q] + a * d[j][q];
+      }
+    }
+    out.push([d[deg][0] / d[deg][2], d[deg][1] / d[deg][2]]);
+  }
+  return out;
+}
+function geometry(e) {
+  const m = gv(e, 230, 1) < 0 ? -1 : 1; // mirrored objects (extrusion -Z)
+  const M = (pts) => (m < 0 ? pts.map(([x, y]) => [-x, y]) : pts);
+  switch (e.type) {
+    case "LINE": return [[[gv(e, 10), gv(e, 20)], [gv(e, 11), gv(e, 21)]]];
+    case "CIRCLE": return [M(arcPts(gv(e, 10), gv(e, 20), gv(e, 40), 0, 2 * Math.PI))];
+    case "ARC": return [M(arcPts(gv(e, 10), gv(e, 20), gv(e, 40), (gv(e, 50) * Math.PI) / 180, (gv(e, 51) * Math.PI) / 180))];
+    case "LWPOLYLINE": {
+      const verts = []; let cur = null;
+      for (const [c, v] of e.g) {
+        if (c === 10) { cur = { p: [parseFloat(v), 0], bulge: 0 }; verts.push(cur); }
+        else if (c === 20 && cur) cur.p[1] = parseFloat(v);
+        else if (c === 42 && cur) cur.bulge = parseFloat(v);
+      }
+      return [M(polyPts(verts, (gv(e, 70) & 1) === 1))];
+    }
+    case "POLYLINE": {
+      if (gv(e, 70) & (16 | 64)) return []; // meshes
+      const verts = (e.vertices || []).map((v) => ({ p: [gv(v, 10), gv(v, 20)], bulge: gv(v, 42) }));
+      return [M(polyPts(verts, (gv(e, 70) & 1) === 1))];
+    }
+    case "ELLIPSE": {
+      const cx = gv(e, 10), cy = gv(e, 20), mx = gv(e, 11), my = gv(e, 21), ratio = gv(e, 40, 1);
+      let t0 = gv(e, 41), t1 = gv(e, 42, 2 * Math.PI);
+      while (t1 <= t0) t1 += 2 * Math.PI;
+      const nx = -my * ratio * m, ny = mx * ratio * m;
+      const n = 96, out = [];
+      for (let k = 0; k <= n; k++) { const t = t0 + ((t1 - t0) * k) / n; out.push([cx + mx * Math.cos(t) + nx * Math.sin(t), cy + my * Math.cos(t) + ny * Math.sin(t)]); }
+      return [out];
+    }
+    case "SPLINE": return [nurbs(e)];
+    default: return [];
+  }
+}
+
+/* ------------------------------------------------------- one file --- */
+function processFile(name, buf) {
+  const text = bytesToText(buf);
+  if (text.startsWith("AutoCAD Binary DXF")) throw new Error("This is a binary DXF. Save it as an ASCII DXF and try again.");
+  const doc = parsePairs(text);
+  if (!doc.pairs.some((p) => p.code === 0 && p.value.trim() === "SECTION")) throw new Error("This doesn't look like a DXF file.");
+  if (doc.pairs.some((p) => Number.isNaN(p.code))) throw new Error("The file couldn't be read as a DXF. It may be damaged.");
+  const { layers, items } = convert(doc);
+  const out = writePairs(doc);
+  const { problems, shapes } = scanAndDraw(readModel(doc.pairs));
+  return { name, bytes: textToBytes(out), etchLayer: layers > 0, items, problems, shapes };
+}
+
+/* ------------------------------------------------------------- zip --- */
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+  return t;
+})();
+function crc32(b) { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC_TABLE[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+function makeZip(files) {
+  const enc = new TextEncoder(), chunks = [], central = [];
+  const d = new Date();
+  const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  const date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  let offset = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), crc = crc32(f.bytes), size = f.bytes.length;
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true);
+    h.setUint16(8, 0, true); h.setUint16(10, time, true); h.setUint16(12, date, true);
+    h.setUint32(14, crc, true); h.setUint32(18, size, true); h.setUint32(22, size, true);
+    h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+    chunks.push(h, name, f.bytes);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+    c.setUint16(10, 0, true); c.setUint16(12, time, true); c.setUint16(14, date, true);
+    c.setUint32(16, crc, true); c.setUint32(20, size, true); c.setUint32(24, size, true);
+    c.setUint16(28, name.length, true); c.setUint32(42, offset, true);
+    central.push(c, name);
+    offset += 30 + name.length + size;
+  }
+  const cdSize = central.reduce((s, x) => s + x.byteLength, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+  return new Blob([...chunks, ...central, end], { type: "application/zip" });
+}
+
+/* -------------------------------------------------------------- UI --- */
+const results = [];
+const $ = (id) => document.getElementById(id);
+
+function download(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+function previewSvg(shapes) {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("class", "preview");
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const s of shapes) for (const [x, y] of s.pts) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (!Number.isFinite(x0)) { svg.setAttribute("viewBox", "0 0 1 1"); svg.setAttribute("aria-label", "Nothing to preview"); return svg; }
+  const w = Math.max(x1 - x0, 1e-6), h = Math.max(y1 - y0, 1e-6), pad = Math.max(w, h) * 0.03;
+  svg.setAttribute("viewBox", `${x0 - pad} ${-y1 - pad} ${w + 2 * pad} ${h + 2 * pad}`);
+  svg.setAttribute("role", "img");
+  const counts = { etch: 0, blue: 0 };
+  // draw cut lines first so etch and blue sit on top
+  for (const kind of ["other", "blue", "etch"]) {
+    const d = shapes.filter((s) => s.kind === kind && s.pts.length > 1)
+      .map((s) => "M" + s.pts.map(([x, y]) => `${+x.toFixed(4)} ${+(-y).toFixed(4)}`).join("L")).join("");
+    if (!d) continue;
+    if (kind !== "other") counts[kind] = shapes.filter((s) => s.kind === kind).length;
+    const p = document.createElementNS(NS, "path");
+    p.setAttribute("d", d);
+    p.setAttribute("class", `ln ln--${kind}`);
+    p.setAttribute("vector-effect", "non-scaling-stroke");
+    svg.appendChild(p);
+  }
+  svg.setAttribute("aria-label", `Part preview: ${counts.etch} red etch shapes, ${counts.blue} blue shapes`);
+  return svg;
+}
+
+function statusOf(r) {
+  if (r.error) return ["fail", "Could not read"];
+  if (r.problems.length) return ["check", "Check"];
+  if (!r.etchLayer) return ["none", "No ETCH layer"];
+  return ["ok", "Converted"];
+}
+
+function render() {
+  const list = $("results-body");
+  list.replaceChildren();
+  const ok = results.filter((r) => !r.error);
+  for (const r of results) {
+    const [cls, label] = statusOf(r);
+    const row = document.createElement("li");
+    row.className = `file file--${cls}`;
+    const det = document.createElement("details");
+    if (cls === "check" || cls === "fail") det.open = results.length <= 3;
+    const sum = document.createElement("summary");
+    const nm = document.createElement("span"); nm.className = "file__name"; nm.textContent = r.name;
+    const st = document.createElement("span"); st.className = `chip chip--${cls}`; st.textContent = label;
+    const info = document.createElement("span"); info.className = "file__info";
+    info.textContent = r.error ? "" : (r.etchLayer ? `${r.items} etch item${r.items === 1 ? "" : "s"} set to red` : "Copied unchanged");
+    sum.append(nm, st, info);
+    det.appendChild(sum);
+    const body = document.createElement("div"); body.className = "file__body";
+    if (r.error) {
+      const p = document.createElement("p"); p.textContent = r.error; body.appendChild(p);
+    } else {
+      if (r.problems.length) {
+        const h = document.createElement("p"); h.className = "file__warn";
+        h.textContent = "Look at these before cutting. They were left as they are:";
+        const ul = document.createElement("ul");
+        for (const pr of r.problems.slice(0, 50)) { const li = document.createElement("li"); li.textContent = pr.text; ul.appendChild(li); }
+        if (r.problems.length > 50) { const li = document.createElement("li"); li.textContent = `…and ${r.problems.length - 50} more`; ul.appendChild(li); }
+        body.append(h, ul);
+      }
+      const fig = document.createElement("figure");
+      fig.appendChild(previewSvg(r.shapes));
+      const cap = document.createElement("figcaption");
+      cap.innerHTML = '<span class="legend"><span class="key key--etch"></span>Etch (red)</span><span class="legend"><span class="key key--other"></span>Cut</span><span class="legend"><span class="key key--blue"></span>Blue (check)</span>';
+      fig.appendChild(cap);
+      body.appendChild(fig);
+      const btn = document.createElement("button");
+      btn.type = "button"; btn.className = "eb-btn eb-btn--ghost";
+      btn.textContent = "Download this file";
+      btn.addEventListener("click", () => download(new Blob([r.bytes], { type: "application/dxf" }), r.name.split("/").pop()));
+      body.appendChild(btn);
+    }
+    det.appendChild(body);
+    row.appendChild(det);
+    list.appendChild(row);
+  }
+  const n = (c) => results.filter((r) => statusOf(r)[0] === c).length;
+  $("results").hidden = results.length === 0;
+  $("summary").textContent =
+    `${results.length} file${results.length === 1 ? "" : "s"}: ${n("ok")} converted, ${n("check")} to check, ` +
+    `${n("none")} with no ETCH layer, ${n("fail")} could not be read.`;
+  $("zip").disabled = ok.length === 0;
+}
+
+function uniqueName(name) {
+  const taken = new Set(results.map((r) => r.name));
+  if (!taken.has(name)) return name;
+  const dot = name.toLowerCase().lastIndexOf(".dxf");
+  for (let i = 2; ; i++) { const c = `${name.slice(0, dot)} (${i})${name.slice(dot)}`; if (!taken.has(c)) return c; }
+}
+
+async function addFiles(fileList) {
+  const files = [...fileList].filter((f) => f.name.toLowerCase().endsWith(".dxf"));
+  const skipped = fileList.length - files.length;
+  $("status").textContent = files.length ? `Converting ${files.length} file${files.length === 1 ? "" : "s"}…` : "No .dxf files found in what you dropped.";
+  for (const f of files) {
+    const name = uniqueName(f.webkitRelativePath || f.relativePath || f.name);
+    try {
+      results.push(processFile(name, await f.arrayBuffer()));
+    } catch (err) {
+      results.push({ name, error: err.message || String(err) });
+    }
+  }
+  render();
+  if (files.length) {
+    $("status").textContent = `Done. ${$("summary").textContent}` + (skipped ? ` ${skipped} non-DXF file${skipped === 1 ? "" : "s"} skipped.` : "");
+    $("results").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
+/* Read dropped folders too. */
+async function entriesToFiles(items) {
+  const out = [];
+  async function walkEntry(entry, path) {
+    if (entry.isFile) {
+      const f = await new Promise((res, rej) => entry.file(res, rej));
+      try { Object.defineProperty(f, "relativePath", { value: path + f.name }); } catch (_) {}
+      out.push(f);
+    } else if (entry.isDirectory) {
+      const reader = entry.createReader();
+      let batch;
+      do {
+        batch = await new Promise((res, rej) => reader.readEntries(res, rej));
+        for (const child of batch) await walkEntry(child, path + entry.name + "/");
+      } while (batch.length);
+    }
+  }
+  for (const it of items) {
+    const entry = it.webkitGetAsEntry && it.webkitGetAsEntry();
+    if (entry) await walkEntry(entry, "");
+    else if (it.getAsFile) { const f = it.getAsFile(); if (f) out.push(f); }
+  }
+  return out;
+}
+
+function init() {
+  const drop = $("drop");
+  ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("is-over"); }));
+  ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, () => drop.classList.remove("is-over")));
+  drop.addEventListener("drop", async (e) => {
+    e.preventDefault();
+    const items = e.dataTransfer.items ? [...e.dataTransfer.items] : null;
+    addFiles(items && items.length && items[0].webkitGetAsEntry ? await entriesToFiles(items) : e.dataTransfer.files);
+  });
+  $("pick-files").addEventListener("click", () => $("file-input").click());
+  $("pick-folder").addEventListener("click", () => $("folder-input").click());
+  $("file-input").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
+  $("folder-input").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
+  $("zip").addEventListener("click", () => {
+    const ok = results.filter((r) => !r.error);
+    download(makeZip(ok.map((r) => ({ name: r.name, bytes: r.bytes }))), "converted-dxf.zip");
+  });
+  $("clear").addEventListener("click", () => { results.length = 0; render(); $("status").textContent = "List cleared."; });
+}
+if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded", init);
+if (typeof module !== "undefined") module.exports = { processFile, makeZip, crc32 };
+
+</script>
+</body>
+</html>
