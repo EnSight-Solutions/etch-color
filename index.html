@@ -179,7 +179,9 @@ h1 { margin-bottom: .3em; }
 @media (max-width: 32rem) { .panel { padding: 1.25rem 1rem; } }
 
 /* Controls: one radius everywhere */
-.eb-btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; border-radius: var(--radius-sm); }
+/* One fixed height for every button, whatever its text size; icon buttons are square. */
+.eb-btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; border-radius: var(--radius-sm);
+  height: 44px; padding-top: 0; padding-bottom: 0; }
 .eb-btn--ghost { border-color: var(--eb-line); }
 .eb-btn--ghost:hover { border-color: var(--eb-navy); }
 .eb-btn:disabled { opacity: .45; cursor: not-allowed; }
@@ -224,7 +226,10 @@ input, select, textarea { border-radius: var(--radius-sm); border-width: 1px; }
 /* 3. Results */
 .results__head { justify-content: space-between; }
 .results__head > div:first-child { display: flex; align-items: center; gap: .75rem; }
-.results__actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.results__actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.eb-btn--toggle[aria-pressed="true"] { background: var(--eb-orange); border-color: var(--eb-orange); color: var(--eb-navy); }
+.eb-btn--toggle[aria-pressed="true"]:hover { border-color: var(--eb-navy); }
+.files__empty { margin: 0; padding: 1rem 0; opacity: .8; }
 .results__hint { font-size: .875rem; margin: 1rem 0 0; opacity: .8; }
 .files { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--eb-line); }
 .file { border-bottom: 1px solid var(--eb-line); }
@@ -342,11 +347,12 @@ code { font-size: .9em; background: var(--hover); padding: .1em .35em; border-ra
       </div>
       <div class="results__actions">
         <button type="button" id="zip" class="eb-btn eb-btn--accent" data-icon="download">Download all</button>
+        <button type="button" id="changed-only" class="eb-btn eb-btn--ghost eb-btn--icon eb-btn--toggle" data-icon="funnel" aria-pressed="false" aria-label="Changed files only" data-tip="Show changed files only"></button>
         <button type="button" id="clear" class="eb-btn eb-btn--ghost eb-btn--icon" data-icon="trash-2" aria-label="Clear list" data-tip="Clear list"></button>
       </div>
     </div>
     <ul id="results-body" class="files"></ul>
-    <p class="results__hint">Files without a matching layer are included unchanged.</p>
+    <p id="results-hint" class="results__hint">Files without a matching layer are included unchanged.</p>
   </section>
 
   <details class="about panel">
@@ -919,6 +925,7 @@ const ICONS = {
   "download": '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
   "trash-2": '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>',
   "x": '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  "funnel": '<path d="M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z"/>',
 };
 function addIcon(el, name) {
   el.insertAdjacentHTML("afterbegin", `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`);
@@ -999,7 +1006,13 @@ function render() {
   const list = $("results-body");
   list.replaceChildren();
   const ok = results.filter((r) => !r.error);
-  for (const r of results) {
+  const shown = changedOnly() ? ok.filter((r) => r.matched) : results;
+  if (results.length && !shown.length) {
+    const li = document.createElement("li"); li.className = "files__empty";
+    li.textContent = "No changed files. Turn off the filter to see all files.";
+    list.appendChild(li);
+  }
+  for (const r of shown) {
     const [cls, label] = statusOf(r);
     const row = document.createElement("li");
     row.className = `file file--${cls}`;
@@ -1051,13 +1064,31 @@ function render() {
   $("summary").textContent =
     `${results.length} file${results.length === 1 ? "" : "s"}: ${n("ok")} converted, ${n("check")} to check, ` +
     `${n("none")} with no matching layer, ${n("fail")} could not be read.`;
-  $("zip").disabled = ok.length === 0;
+  updateZip();
   // offer the layer names found in the files when typing a layer
   const names = new Map();
   for (const r of ok) for (const nm of r.layerNames || []) if (!names.has(nm.toUpperCase())) names.set(nm.toUpperCase(), nm);
   $("layer-names").replaceChildren(...[...names.values()].sort((a, b) => a.localeCompare(b)).map((nm) => {
     const o = document.createElement("option"); o.value = nm; return o;
   }));
+}
+
+/* Files to put in the ZIP: every readable file, or only those the app recolored. */
+const changedOnly = () => $("changed-only").getAttribute("aria-pressed") === "true";
+function zipFiles() {
+  const ok = results.filter((r) => !r.error);
+  return changedOnly() ? ok.filter((r) => r.matched) : ok;
+}
+function updateZip() {
+  const only = changedOnly();
+  $("changed-only").dataset.tip = only ? "Show all files" : "Show changed files only";
+  const n = zipFiles().length;
+  const btn = $("zip");
+  btn.disabled = n === 0;
+  btn.lastChild.textContent = only ? `Download ${n} changed` : "Download all";
+  $("results-hint").textContent = only
+    ? "Showing and downloading only files with a recolored layer."
+    : "Files without a matching layer are included unchanged.";
 }
 
 function uniqueName(name) {
@@ -1220,9 +1251,13 @@ function init() {
   $("pick-folder").addEventListener("click", () => $("folder-input").click());
   $("file-input").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
   $("folder-input").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
+  $("changed-only").addEventListener("click", (e) => {
+    e.currentTarget.setAttribute("aria-pressed", String(!changedOnly()));
+    render();
+  });
   $("zip").addEventListener("click", () => {
-    const ok = results.filter((r) => !r.error);
-    download(makeZip(ok.map((r) => ({ name: r.name, bytes: r.bytes }))), "converted-dxf.zip");
+    const files = zipFiles();
+    if (files.length) download(makeZip(files.map((r) => ({ name: r.name, bytes: r.bytes }))), "converted-dxf.zip");
   });
   $("clear").addEventListener("click", () => { results.length = 0; render(); $("status").textContent = "List cleared."; });
 }
