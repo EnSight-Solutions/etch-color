@@ -12,8 +12,8 @@ A web page that allows you to modify the line colors of a DXF file by layer name
 
 | File | What it is |
 |---|---|
-| `index.html` | The whole web page. No build step. |
-| `assets/grid-bg.png` | Background image for the drop area. Keep it next to `index.html`. |
+| `index.html` | The whole web page. No other downloads are mandatory. |
+| `assets/grid-bg.png` | Background image for the drop area. |
 | `etch_to_red.py` | The same conversion and check as a Python script, for batch runs on your own computer. Needs `pip install ezdxf`. |
 
 ## GitHub Page Edition
